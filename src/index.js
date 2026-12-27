@@ -10,3 +10,4 @@ export {default as ConfirmDialogHost} from "./confirm-dialog-host.js"
 /** @typedef {import("./confirm-dialog-host.js").ConfirmDialogHostLabels} ConfirmDialogHostLabels */
 /** @typedef {import("./confirm-dialog-host.js").ConfirmDialogHostProps} ConfirmDialogHostProps */
 /** @typedef {import("./confirm-dialog-host.js").ConfirmDialogHostStyles} ConfirmDialogHostStyles */
+/** @typedef {import("./confirm-dialog-host.js").ConfirmDialogHeaderProps} ConfirmDialogHeaderProps */

@@ -2,6 +2,18 @@
 
 Promise-based confirmation dialogs for React Native and Expo apps.
 
+## Custom layouts
+
+`ConfirmDialogHost` accepts `styles` for the card, message, actions and buttons.
+Use `inlineActions` for content-width buttons that wrap instead of stretching
+or stacking on narrow screens. `confirmFirst` puts confirm first in both the
+visual and keyboard order. Both options default to `false`.
+
+Pass a `HeaderComponent` to replace the accent and title. It receives the
+resolved `title`, `titleTestID` and an `onClose` callback that cancels the
+current request. Render the title with `testID={titleTestID}` and give the
+close button a localized accessibility label.
+
 ## Usage
 
 Mount the host once near the app root:

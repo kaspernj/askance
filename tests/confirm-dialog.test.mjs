@@ -296,6 +296,37 @@ test("stacks action buttons full width on very small screens", async () => {
   }
 })
 
+test("supports a dismissible header and inline confirm-first actions on phones", async () => {
+  mockWindowWidth = 390
+  let renderer
+  let result
+
+  try {
+    await act(() => {
+      renderer = TestRenderer.create(React.createElement(ConfirmDialogHost, {
+        confirmFirst: true,
+        inlineActions: true,
+        HeaderComponent: ({title, titleTestID, onClose}) => React.createElement("Pressable", {onPress: onClose, testID: titleTestID}, title)
+      }))
+    })
+    await act(() => {
+      result = confirmDialog({message: "Delete?", title: "Confirm", testIDs: {title: "heading"}})
+    })
+    const header = renderer.root.findByProps({testID: "heading"})
+    const actions = renderer.root.findByProps({testID: "askance-confirm-actions"})
+
+    assert.equal(header.type === "Pressable", true)
+    assert.equal(header.props.children, "Confirm")
+    assert.equal(flattenStyle(actions.props.style).flexDirection, "row")
+    assert.deepEqual(actions.findAllByType("Pressable").map((button) => button.props.testID), ["askance-confirm-confirm", "askance-confirm-cancel"])
+    await act(() => header.props.onPress())
+    assert.equal(await result, false)
+  } finally {
+    mockWindowWidth = 1024
+    await act(() => renderer.unmount())
+  }
+})
+
 test("applies the responsive card padding when no override is given", async () => {
   let activeRequest
   let confirmPromise
