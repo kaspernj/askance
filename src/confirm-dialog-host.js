@@ -19,7 +19,14 @@ import {responsiveLayout} from "./responsive-layout.js"
  */
 
 /**
+ * @typedef {{title: string, titleTestID: string, onClose: () => void}} ConfirmDialogHeaderProps
+ */
+
+/**
  * @typedef {object} ConfirmDialogHostProps
+ * @property {boolean=} confirmFirst - Place the confirm action before cancel.
+ * @property {boolean=} inlineActions - Keep content-width actions in a wrapping row at every viewport width.
+ * @property {React.ComponentType<ConfirmDialogHeaderProps>=} HeaderComponent - Replaces the accent and title with a custom header.
  * @property {ConfirmDialogHostLabels=} labels - Optional default labels.
  * @property {ConfirmDialogHostStyles=} styles - Optional styles merged onto the default dialog styles.
  */
@@ -67,6 +74,7 @@ import {responsiveLayout} from "./responsive-layout.js"
 
 /**
  * @typedef {object} ConfirmDialogActionsProps
+ * @property {boolean=} confirmFirst - Render the confirm action first.
  * @property {string} cancelLabel - Label shown on the cancel button.
  * @property {string} confirmLabel - Label shown on the confirm button.
  * @property {boolean=} confirmDisabled - Whether the confirm action is disabled.
@@ -79,10 +87,12 @@ import {responsiveLayout} from "./responsive-layout.js"
 
 /**
  * @typedef {object} ConfirmDialogDisplayProps
+ * @property {boolean=} confirmFirst - Render the confirm action first.
+ * @property {React.ComponentType<ConfirmDialogHeaderProps>=} HeaderComponent - Custom header.
  * @property {string} cancelLabel - Resolved cancel label.
  * @property {string} confirmLabel - Resolved confirm label.
  * @property {ConfirmDialogResponsiveLayout} layout - Responsive layout settings.
- * @property {Required<ConfirmDialogHostLabels>} labels - Dialog labels.
+ * @property {() => void} onClose - Cancel the active request.
  * @property {ConfirmDialogRequest} request - Active confirm dialog request.
  * @property {ConfirmDialogResolvedStyles} resolvedStyles - Resolved host styles.
  * @property {Required<ConfirmDialogTestIDs>} testIDs - Resolved testIDs for dialog elements.
@@ -98,6 +108,8 @@ import {responsiveLayout} from "./responsive-layout.js"
 
 /**
  * @typedef {object} ActiveConfirmDialogProps
+ * @property {boolean=} confirmFirst - Render the confirm action first.
+ * @property {React.ComponentType<ConfirmDialogHeaderProps>=} HeaderComponent - Custom header.
  * @property {ConfirmDialogResponsiveLayout} layout - Responsive layout settings.
  * @property {Required<ConfirmDialogHostLabels>} labels - Default labels.
  * @property {ConfirmDialogRequest} request - Active confirm dialog request.
@@ -218,12 +230,17 @@ const defaultStyles = {
  * @param {ConfirmDialogHostProps} props - Host props.
  * @returns {React.ReactElement | null} Dialog host element.
  */
-export default function ConfirmDialogHost({labels, styles}) {
+export default function ConfirmDialogHost({confirmFirst, HeaderComponent, inlineActions, labels, styles}) {
   const [request, setRequest] = useState(/** @type {ConfirmDialogRequest | null} */ (null))
   const {width} = useWindowDimensions()
   const mergedLabels = mergeLabels(labels)
   const mergedStyles = resolveStyles(styles || emptyStyles)
   const layout = responsiveLayout(width)
+
+  if (inlineActions) {
+    layout.stackActions = false
+    layout.fullWidthButtons = false
+  }
 
   useEffect(() => subscribeConfirmDialog(setRequest), [])
 
@@ -245,7 +262,7 @@ export default function ConfirmDialogHost({labels, styles}) {
     return null
   }
 
-  return <ActiveConfirmDialog labels={mergedLabels} layout={layout} request={request} resolvedStyles={mergedStyles} />
+  return <ActiveConfirmDialog confirmFirst={confirmFirst} HeaderComponent={HeaderComponent} labels={mergedLabels} layout={layout} request={request} resolvedStyles={mergedStyles} />
 }
 
 /**
@@ -355,7 +372,9 @@ class ActiveConfirmDialog extends Component {
             cancelLabel={labelOrDefault(request.cancelLabel, labels.cancel)}
             confirmLabel={labelOrDefault(request.confirmLabel, labels.confirm)}
             layout={layout}
-            labels={labels}
+            confirmFirst={this.props.confirmFirst}
+            HeaderComponent={this.props.HeaderComponent}
+            onClose={this.onCancelPress}
             request={request}
             resolvedStyles={resolvedStyles}
             testIDs={testIDs}
@@ -401,13 +420,19 @@ function resolveTestIDs(request) {
  * @param {ConfirmDialogDisplayProps} props - Display props.
  * @returns {React.ReactElement} Dialog content card.
  */
-function ConfirmDialogDisplay({cancelLabel, confirmLabel, layout, request, resolvedStyles, testIDs, title}) {
+function ConfirmDialogDisplay({cancelLabel, confirmFirst, confirmLabel, HeaderComponent, layout, onClose, request, resolvedStyles, testIDs, title}) {
   return (
     <View accessibilityRole="alert" style={[{padding: layout.cardPadding}, resolvedStyles.card]} testID={testIDs.root}>
-      <View style={resolvedStyles.accent} testID={testIDs.accent} />
-      <Text style={resolvedStyles.title} testID={testIDs.title}>
-        {title}
-      </Text>
+      {HeaderComponent ? (
+        <HeaderComponent onClose={onClose} title={title} titleTestID={testIDs.title} />
+      ) : (
+        <>
+          <View style={resolvedStyles.accent} testID={testIDs.accent} />
+          <Text style={resolvedStyles.title} testID={testIDs.title}>
+            {title}
+          </Text>
+        </>
+      )}
       <Text style={resolvedStyles.message} testID={testIDs.message}>
         {request.message}
       </Text>
@@ -418,6 +443,7 @@ function ConfirmDialogDisplay({cancelLabel, confirmLabel, layout, request, resol
       />
       <ConfirmDialogActions
         cancelLabel={cancelLabel}
+        confirmFirst={confirmFirst}
         confirmLabel={confirmLabel}
         confirmDisabled={request.confirmDisabled}
         danger={request.danger}
@@ -530,24 +556,31 @@ class ConfirmDialogActions extends Component {
     const confirmButtonTextState = String(Boolean(this.props.confirmDisabled))
     const buttonStyle = actionButtonStyle(layout)
 
+    const cancel = (
+      <Pressable onPress={this.onCancelPress} style={[resolvedStyles.cancelButton, buttonStyle]} testID={testIDs.cancel}>
+        <Text style={resolvedStyles.cancelButtonText} testID={testIDs.cancelLabel}>
+          {cancelLabel}
+        </Text>
+      </Pressable>
+    )
+    const confirm = (
+      <Pressable
+        accessibilityState={this.confirmAccessibilityState()}
+        disabled={this.props.confirmDisabled}
+        onPress={this.onConfirmPress}
+        style={[resolvedStyles.confirmButtonStates[confirmButtonState], buttonStyle]}
+        testID={testIDs.confirm}
+      >
+        <Text style={resolvedStyles.confirmButtonTextStates[confirmButtonTextState]} testID={testIDs.confirmLabel}>
+          {confirmLabel}
+        </Text>
+      </Pressable>
+    )
+
     return (
       <View style={[resolvedStyles.actions, actionsContainerStyle(layout)]} testID={testIDs.actions}>
-        <Pressable onPress={this.onCancelPress} style={[resolvedStyles.cancelButton, buttonStyle]} testID={testIDs.cancel}>
-          <Text style={resolvedStyles.cancelButtonText} testID={testIDs.cancelLabel}>
-            {cancelLabel}
-          </Text>
-        </Pressable>
-        <Pressable
-          accessibilityState={this.confirmAccessibilityState()}
-          disabled={this.props.confirmDisabled}
-          onPress={this.onConfirmPress}
-          style={[resolvedStyles.confirmButtonStates[confirmButtonState], buttonStyle]}
-          testID={testIDs.confirm}
-        >
-          <Text style={resolvedStyles.confirmButtonTextStates[confirmButtonTextState]} testID={testIDs.confirmLabel}>
-            {confirmLabel}
-          </Text>
-        </Pressable>
+        {this.props.confirmFirst ? confirm : cancel}
+        {this.props.confirmFirst ? cancel : confirm}
       </View>
     )
   }
